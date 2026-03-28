@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vyjmenovaná slova – hádací hra</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    .fade-in-up { animation: fadeInUp 0.35s ease-out; }
+    .pulse-soft { animation: pulseSoft 1.2s infinite; }
+    .card-shadow { box-shadow: 0 12px 32px rgba(0,0,0,0.12); }
+
+    .masked-word {
+      letter-spacing: 0.15em;
+      word-spacing: 0.2em;
+      line-height: 1.25;
+    }
+
+    .group-checkbox:checked + label {
+      background-color: #0ea5e9;
+      color: white;
+      border-color: #0ea5e9;
+      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+    }
+  </style>
+</head>
+<body class="bg-sky-100 min-h-screen text-gray-800 font-sans">
+
+  <!-- START SCREEN -->
+  <section id="startScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="max-w-3xl w-full bg-white rounded-3xl border-4 border-sky-300 p-8 md:p-10 card-shadow">
+      <div class="text-center">
+        <div class="text-6xl mb-4">🧠📚</div>
+        <h1 class="text-4xl md:text-5xl font-extrabold text-sky-700 mb-4">
+          Vyjmenovaná slova
+        </h1>
+        <p class="text-lg md:text-xl text-gray-700 font-medium mb-6">
+          Uhádne žák slovo jen podle popisu spolužáků?
+        </p>
+      </div>
+
+      <!-- NASTAVENÍ HRY -->
+      <div class="bg-sky-50 rounded-2xl p-6 mb-6">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-4">
+          <h2 class="text-xl font-bold text-sky-700 flex items-center gap-2">
+            ⚙️ Nastavení hry
+          </h2>
+          <div class="flex gap-2">
+            <button id="selectAllBtn" class="text-xs bg-white hover:bg-sky-100 text-sky-600 border border-sky-200 px-3 py-1.5 rounded-lg font-bold transition">Vybrat vše</button>
+            <button id="selectNoneBtn" class="text-xs bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 px-3 py-1.5 rounded-lg font-bold transition">Zrušit výběr</button>
+          </div>
+        </div>
+        
+        <div class="mb-6">
+          <p class="text-sm font-bold text-sky-800 mb-3 uppercase tracking-wide">Výběr skupin k procvičení:</p>
+          <div id="groupSelector" class="flex flex-wrap gap-2">
+            <!-- Dynamicky generované checkboxy -->
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <p class="text-sm font-bold text-sky-800 mb-3 uppercase tracking-wide">Čas na jedno slovo:</p>
+            <div class="flex gap-3">
+              <label class="flex-1 text-center cursor-pointer">
+                <input type="radio" name="timeLimit" value="10" class="hidden peer">
+                <div class="peer-checked:bg-sky-500 peer-checked:text-white bg-white border border-sky-200 px-4 py-2 rounded-xl font-bold transition">10s</div>
+              </label>
+              <label class="flex-1 text-center cursor-pointer">
+                <input type="radio" name="timeLimit" value="20" checked class="hidden peer">
+                <div class="peer-checked:bg-sky-500 peer-checked:text-white bg-white border border-sky-200 px-4 py-2 rounded-xl font-bold transition">20s</div>
+              </label>
+              <label class="flex-1 text-center cursor-pointer">
+                <input type="radio" name="timeLimit" value="30" class="hidden peer">
+                <div class="peer-checked:bg-sky-500 peer-checked:text-white bg-white border border-sky-200 px-4 py-2 rounded-xl font-bold transition">30s</div>
+              </label>
+            </div>
+          </div>
+          <div class="flex items-end">
+             <div class="w-full bg-white border border-sky-200 p-3 rounded-xl text-center">
+               <span class="text-sm text-sky-600 font-bold">Vybráno slov k hádání: </span>
+               <span id="totalAvailableCount" class="text-lg font-extrabold text-sky-800">0</span>
+             </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-center">
+        <button id="startBtn" class="bg-green-500 hover:bg-green-600 text-white font-bold text-2xl py-4 px-12 rounded-full shadow-lg transition transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:scale-100" disabled>
+          SPUSTIT HRU
+        </button>
+      </div>
+
+      <div class="mt-10 pt-5 border-t border-gray-200 flex justify-between items-center gap-4 text-sm text-gray-500 font-medium">
+        <span class="italic">Mgr. Helena Gřivová</span>
+        <span class="text-right">Opravená verze v2.2</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- GAME SCREEN -->
+  <section id="gameScreen" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="max-w-4xl w-full">
+      <div class="bg-white rounded-3xl border-4 border-sky-300 p-6 md:p-8 card-shadow">
+
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
+          <div>
+            <div class="text-sm uppercase tracking-wider text-sky-600 font-bold">Vyjmenovaná slova</div>
+            <div class="text-2xl font-extrabold text-gray-800">Hádáme slovo</div>
+          </div>
+
+          <div class="flex gap-2 flex-wrap">
+            <div class="bg-sky-50 px-4 py-2 rounded-full font-semibold text-sky-700">
+              Slovo <span id="currentIndex">1</span> / <span id="totalCount">0</span>
+            </div>
+
+            <button id="timerToggle" class="bg-amber-100 hover:bg-amber-200 transition px-4 py-2 rounded-full font-semibold text-amber-700 flex items-center gap-2">
+              <span id="timerIcon">⏳</span> <span id="timerValue">20</span> s
+            </button>
+
+            <div id="groupBadge" class="px-4 py-2 rounded-full font-bold shadow-sm transition-all duration-300">
+              Skupina: ?
+            </div>
+          </div>
+        </div>
+
+        <div id="gameCard" class="rounded-3xl p-6 md:p-8 border-2 border-gray-100 bg-gradient-to-b from-white to-sky-50 fade-in-up">
+          <div class="grid md:grid-cols-2 gap-8 items-center">
+            <div class="flex flex-col items-center justify-center text-center">
+              <div id="wordEmoji" class="text-8xl md:text-9xl mb-4 drop-shadow-sm">📘</div>
+              <div class="text-xs uppercase tracking-widest text-gray-400 font-bold">Nápověda pro třídu</div>
+            </div>
+
+            <div class="text-center md:text-left">
+              <div class="text-sm uppercase tracking-wider text-gray-400 font-bold mb-2">Slovo na tabuli</div>
+              <div id="maskedWord" class="masked-word text-4xl md:text-6xl font-extrabold text-sky-800 break-words mb-6">
+                ---
+              </div>
+
+              <div class="bg-white border border-sky-100 shadow-sm rounded-2xl p-4 text-gray-600">
+                <div class="font-bold text-sky-700 mb-1 flex items-center gap-1">
+                  💡 Tip pro vysvětlující
+                </div>
+                <div class="text-sm">Vysvětli význam slova, ale nesmíš použít kořen slova ani ho přímo vyslovit!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SOLUTION BOX -->
+        <div id="solutionBox" class="hidden mt-6 bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-6 fade-in-up">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs uppercase tracking-wider text-emerald-600 font-bold mb-1">Správné řešení</div>
+              <div id="solutionWord" class="text-4xl font-extrabold text-emerald-700 mb-1">---</div>
+              <div id="solutionMeta" class="text-emerald-600 font-medium">---</div>
+            </div>
+            <div class="text-5xl animate-bounce">✅</div>
+          </div>
+        </div>
+
+        <!-- CONTROLS -->
+        <div class="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <button id="prevBtn" class="bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-4 rounded-2xl transition disabled:opacity-30">
+            Zpět
+          </button>
+          <button id="revealBtn" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-4 rounded-2xl shadow-lg transition">
+            Ukázat
+          </button>
+          <button id="nextBtn" class="bg-violet-500 hover:bg-violet-600 text-white font-bold py-4 rounded-2xl shadow-lg transition">
+            Další
+          </button>
+          <button id="restartBtn" class="bg-gray-800 hover:bg-gray-900 text-white font-bold py-4 rounded-2xl transition">
+            Menu
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- END SCREEN -->
+  <section id="endScreen" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="max-w-2xl w-full bg-white rounded-3xl border-4 border-sky-300 p-10 text-center card-shadow">
+      <div class="text-7xl mb-6">🏆</div>
+      <h2 class="text-4xl font-extrabold text-sky-700 mb-3">Hotovo!</h2>
+      <p class="text-xl text-gray-600 mb-8">Všechna vybraná slova byla úspěšně procvičena.</p>
+      <button id="playAgainBtn" class="bg-green-500 hover:bg-green-600 text-white font-bold text-xl py-4 px-12 rounded-full shadow-lg transition hover:scale-105">
+        Hrát znovu
+      </button>
+    </div>
+  </section>
+
+  <script>
+    // SEZNAM SLOV SEŘAZENÝ PODLE SKUPIN
+    const rawWords = [
+      // B
+      { word: "babyka", group: "B", emoji: "🌳" },
+      { word: "bydlit", group: "B", emoji: "🏠" },
+      { word: "bylina", group: "B", emoji: "🌿" },
+      { word: "bystrý", group: "B", emoji: "💡" },
+      { word: "být", group: "B", emoji: "🧍" },
+      { word: "byt", group: "B", emoji: "🏢" },
+      { word: "býk", group: "B", emoji: "🐂" },
+      { word: "dobytek", group: "B", emoji: "🐄" },
+      { word: "kobyla", group: "B", emoji: "🐎" },
+      { word: "nábytek", group: "B", emoji: "🪑" },
+      { word: "obyčej", group: "B", emoji: "🔁" },
+      { word: "obyvatel", group: "B", emoji: "🧑" },
+      { word: "příbytek", group: "B", emoji: "🏡" },
+      
+      // L
+      { word: "blýskat se", group: "L", emoji: "⚡" },
+      { word: "lýko", group: "L", emoji: "🪵" },
+      { word: "lysý", group: "L", emoji: "🧑‍🦲" },
+      { word: "lýtko", group: "L", emoji: "🦵" },
+      { word: "lyže", group: "L", emoji: "🎿" },
+      { word: "mlýn", group: "L", emoji: "🌬️" },
+      { word: "pelyněk", group: "L", emoji: "🌱" },
+      { word: "plynout", group: "L", emoji: "🌊" },
+      { word: "plyš", group: "L", emoji: "🧸" },
+      { word: "plýtvat", group: "L", emoji: "🗑️" },
+      { word: "polykat", group: "L", emoji: "😮" },
+      { word: "slyšet", group: "L", emoji: "👂" },
+      { word: "vzlykat", group: "L", emoji: "😢" },
+
+      // M
+      { word: "dmýchat", group: "M", emoji: "🔥" },
+      { word: "hlemýžď", group: "M", emoji: "🐌" },
+      { word: "hmyz", group: "M", emoji: "🐞" },
+      { word: "chmýří", group: "M", emoji: "🪶" },
+      { word: "mýlit se", group: "M", emoji: "❓" },
+      { word: "myslit", group: "M", emoji: "🤔" },
+      { word: "myš", group: "M", emoji: "🐭" },
+      { word: "mýtit", group: "M", emoji: "🪓" },
+      { word: "mýto", group: "M", emoji: "🚧" },
+      { word: "mýt", group: "M", emoji: "🧼" },
+      { word: "my", group: "M", emoji: "👥" },
+      { word: "mykat", group: "M", emoji: "🐑" },
+      { word: "nachomýtnout se", group: "M", emoji: "🚶" },
+      { word: "smýkat", group: "M", emoji: "🪢" },
+      { word: "zamykat", group: "M", emoji: "🔒" },
+
+      // P
+      { word: "čepýřit se", group: "P", emoji: "🦚" },
+      { word: "klopýtat", group: "P", emoji: "🦶" },
+      { word: "kopyto", group: "P", emoji: "🐴" },
+      { word: "netopýr", group: "P", emoji: "🦇" },
+      { word: "pýcha", group: "P", emoji: "👑" },
+      { word: "pykat", group: "P", emoji: "⚖️" },
+      { word: "pyl", group: "P", emoji: "🌼" },
+      { word: "pýr", group: "P", emoji: "🌾" },
+      { word: "pýří", group: "P", emoji: "🪶" },
+      { word: "pýřit se", group: "P", emoji: "🪶" },
+      { word: "pysk", group: "P", emoji: "🐶" },
+      { word: "pytel", group: "P", emoji: "👜" },
+      { word: "slepýš", group: "P", emoji: "🐍" },
+      { word: "třpytit se", group: "P", emoji: "✨" },
+      { word: "zpytovat", group: "P", emoji: "🧠" },
+
+      // S
+      { word: "sychravý", group: "S", emoji: "🌫️" },
+      { word: "syčet", group: "S", emoji: "🐍" },
+      { word: "sýček", group: "S", emoji: "🦉" },
+      { word: "sýkora", group: "S", emoji: "🐦" },
+      { word: "syn", group: "S", emoji: "👦" },
+      { word: "sypat", group: "S", emoji: "🥣" },
+      { word: "sýr", group: "S", emoji: "🧀" },
+      { word: "syrový", group: "S", emoji: "🥕" },
+      { word: "sysel", group: "S", emoji: "🐿️" },
+      { word: "sytý", group: "S", emoji: "🍽️" },
+      { word: "usychat", group: "S", emoji: "🥀" },
+
+      // V
+      { word: "povyk", group: "V", emoji: "📣" },
+      { word: "vydra", group: "V", emoji: "🦦" },
+      { word: "výheň", group: "V", emoji: "🔥" },
+      { word: "vykat", group: "V", emoji: "🗣️" },
+      { word: "výr", group: "V", emoji: "🦉" },
+      { word: "vysoký", group: "V", emoji: "📏" },
+      { word: "výskat", group: "V", emoji: "🎉" },
+      { word: "výt", group: "V", emoji: "🐺" },
+      { word: "vy", group: "V", emoji: "👥" },
+      { word: "vyžle", group: "V", emoji: "🐕" },
+      { word: "zvykat", group: "V", emoji: "🔁" },
+      { word: "žvýkat", group: "V", emoji: "😬" },
+
+      // Z
+      { word: "brzy", group: "Z", emoji: "⏰" },
+      { word: "jazyk", group: "Z", emoji: "👅" },
+      { word: "nazývat", group: "Z", emoji: "🏷️" },
+      { word: "Ruzyně", group: "Z", emoji: "📍" }
+    ];
+
+    const groupColors = {
+      B: "bg-blue-100 text-blue-700 border-blue-200",
+      L: "bg-green-100 text-green-700 border-green-200",
+      M: "bg-orange-100 text-orange-700 border-orange-200",
+      P: "bg-pink-100 text-pink-700 border-pink-200",
+      S: "bg-yellow-100 text-yellow-700 border-yellow-200",
+      V: "bg-violet-100 text-violet-700 border-violet-200",
+      Z: "bg-red-100 text-red-700 border-red-200"
+    };
+
+    const UI = {
+      screens: {
+        start: document.getElementById("startScreen"),
+        game: document.getElementById("gameScreen"),
+        end: document.getElementById("endScreen")
+      },
+      groupSelector: document.getElementById("groupSelector"),
+      timerValue: document.getElementById("timerValue"),
+      timerToggle: document.getElementById("timerToggle"),
+      timerIcon: document.getElementById("timerIcon"),
+      currentIndex: document.getElementById("currentIndex"),
+      totalCount: document.getElementById("totalCount"),
+      totalAvailableCount: document.getElementById("totalAvailableCount"),
+      groupBadge: document.getElementById("groupBadge"),
+      wordEmoji: document.getElementById("wordEmoji"),
+      maskedWord: document.getElementById("maskedWord"),
+      solutionBox: document.getElementById("solutionBox"),
+      solutionWord: document.getElementById("solutionWord"),
+      solutionMeta: document.getElementById("solutionMeta"),
+      gameCard: document.getElementById("gameCard"),
+      startBtn: document.getElementById("startBtn")
+    };
+
+    let shuffledWords = [];
+    let currentIdx = 0;
+    let isRevealed = false;
+    let timeLeft = 20;
+    let timerInterval = null;
+    let isTimerRunning = false;
+    let configTime = 20;
+
+    // Initialize Group Selector
+    const groups = ["B", "L", "M", "P", "S", "V", "Z"];
+    groups.forEach(g => {
+      const wrapper = document.createElement("div");
+      wrapper.innerHTML = `
+        <input type="checkbox" id="group-${g}" value="${g}" class="hidden group-checkbox">
+        <label for="group-${g}" class="cursor-pointer border-2 border-sky-100 px-5 py-3 rounded-xl font-bold transition select-none flex items-center justify-center min-w-[3.5rem] bg-white text-sky-400 hover:border-sky-300">
+          ${g}
+        </label>
+      `;
+      UI.groupSelector.appendChild(wrapper);
+    });
+
+    function updateCountDisplay() {
+      const selected = Array.from(document.querySelectorAll(".group-checkbox:checked")).map(cb => cb.value);
+      const count = rawWords.filter(w => selected.includes(w.group)).length;
+      UI.totalAvailableCount.textContent = count;
+      UI.startBtn.disabled = count === 0;
+    }
+
+    document.querySelectorAll(".group-checkbox").forEach(cb => cb.addEventListener("change", updateCountDisplay));
+
+    document.getElementById("selectAllBtn").addEventListener("click", () => {
+      document.querySelectorAll(".group-checkbox").forEach(cb => cb.checked = true);
+      updateCountDisplay();
+    });
+
+    document.getElementById("selectNoneBtn").addEventListener("click", () => {
+      document.querySelectorAll(".group-checkbox").forEach(cb => cb.checked = false);
+      updateCountDisplay();
+    });
+
+    function shuffle(array) {
+      const a = [...array];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // OPRAVA MASKOVÁNÍ: Schová y/ý jen pokud není na konci slova
+    function mask(word) {
+      // Regex (?=.) znamená: "pokud za tímto znakem ještě něco následuje"
+      return word.replace(/[yýYÝ](?=.)/g, "_");
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      isTimerRunning = false;
+      UI.timerIcon.textContent = "▶️";
+      UI.timerToggle.classList.remove("pulse-soft");
+    }
+
+    function resumeTimer() {
+      if (isRevealed) return;
+      isTimerRunning = true;
+      UI.timerIcon.textContent = "⏳";
+      UI.timerToggle.classList.add("pulse-soft");
+      
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        UI.timerValue.textContent = timeLeft;
+        if (timeLeft <= 5) UI.timerToggle.classList.replace("bg-amber-100", "bg-red-100");
+        else UI.timerToggle.classList.replace("bg-red-100", "bg-amber-100");
+
+        if (timeLeft <= 0) {
+          stopTimer();
+          reveal();
+        }
+      }, 1000);
+    }
+
+    function showScreen(name) {
+      Object.keys(UI.screens).forEach(k => UI.screens[k].classList.add("hidden"));
+      UI.screens[name].classList.remove("hidden");
+    }
+
+    function start() {
+      const selectedGroups = Array.from(document.querySelectorAll(".group-checkbox:checked")).map(cb => cb.value);
+      configTime = parseInt(document.querySelector('input[name="timeLimit"]:checked').value);
+      shuffledWords = shuffle(rawWords.filter(w => selectedGroups.includes(w.group)));
+      currentIdx = 0;
+      UI.totalCount.textContent = shuffledWords.length;
+      showScreen("game");
+      render();
+    }
+
+    function render() {
+      if (currentIdx >= shuffledWords.length) {
+        showScreen("end");
+        return;
+      }
+
+      const item = shuffledWords[currentIdx];
+      isRevealed = false;
+      timeLeft = configTime;
+      UI.timerValue.textContent = timeLeft;
+      
+      UI.currentIndex.textContent = currentIdx + 1;
+      UI.wordEmoji.textContent = item.emoji;
+      UI.maskedWord.textContent = mask(item.word);
+      
+      UI.groupBadge.textContent = `Skupina: po ${item.group}`;
+      UI.groupBadge.className = `px-4 py-2 rounded-full font-bold border-2 ${groupColors[item.group] || "bg-gray-100"}`;
+      
+      UI.solutionBox.classList.add("hidden");
+      UI.solutionWord.textContent = item.word;
+      UI.solutionMeta.textContent = `Vyjmenované slovo po ${item.group}`;
+
+      document.getElementById("prevBtn").disabled = currentIdx === 0;
+
+      UI.gameCard.classList.remove("fade-in-up");
+      void UI.gameCard.offsetWidth;
+      UI.gameCard.classList.add("fade-in-up");
+
+      stopTimer();
+      resumeTimer();
+    }
+
+    function reveal() {
+      if (isRevealed) return;
+      isRevealed = true;
+      stopTimer();
+      UI.solutionBox.classList.remove("hidden");
+    }
+
+    function next() {
+      currentIdx++;
+      render();
+    }
+
+    function prev() {
+      if (currentIdx > 0) {
+        currentIdx--;
+        render();
+      }
+    }
+
+    // Listeners
+    document.getElementById("startBtn").addEventListener("click", start);
+    document.getElementById("revealBtn").addEventListener("click", reveal);
+    document.getElementById("nextBtn").addEventListener("click", next);
+    document.getElementById("prevBtn").addEventListener("click", prev);
+    document.getElementById("restartBtn").addEventListener("click", () => showScreen("start"));
+    document.getElementById("playAgainBtn").addEventListener("click", () => showScreen("start"));
+    UI.timerToggle.addEventListener("click", () => isTimerRunning ? stopTimer() : resumeTimer());
+
+    showScreen("start");
+    updateCountDisplay();
+  </script>
+</body>
+</html>
